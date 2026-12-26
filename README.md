@@ -56,10 +56,12 @@ Full build notes, including the VMware 25H2 / Vagrant utility registry fix and t
 ## Walkthrough
 
 ### 1. Recon (unauthenticated)
-Service scan identified a domain controller; SMB enforced **signing** (no SMB relay to the DC) and **blocked anonymous enumeration**. Kerberos user enumeration (`krb5-enum-users`) confirmed **9 valid accounts** with no credentials — Kerberos answers differently for real vs. fake principals before any password check.
+Service scan identified a domain controller; SMB enforced **signing** (no SMB relay to the DC) and **blocked anonymous enumeration**. Kerberos user enumeration (`krb5-enum-users`) confirmed [**9 valid accounts**]( with no credentials — Kerberos answers differently for real vs. fake principals before any password check.
 
 - AS-REP roasting: **none** (all accounts require pre-auth).
 - Username-as-password spray (one attempt per account, lockout policy unknown): **no hits**, but `robert.baratheon` returned `STATUS_ACCOUNT_RESTRICTION` instead of the usual logon failure — a tell that the account is in **Protected Users** (later confirmed: Domain Admin).
+
+
 
 ![badPwdCount incremented to 1 on every sprayed account — the attack visible in the DC's own data](screenshots/badpwd-spray.png)
 
@@ -71,12 +73,12 @@ Unauthenticated paths were exhausted, so testing continued under **assumed-breac
 ### 3. Privilege escalation — ADCS ESC1
 Enumerating certificate templates as jaime (`certipy-ad find -vulnerable`) revealed template **ESC1**:
 
-| Condition | Value |
-|---|---|
-| Enrollee Supplies Subject | **True** |
-| Client Authentication | **True** |
-| Manager Approval | False |
-| Enrollment Rights | **Domain Users** |
+| Condition | Value | Why it Matters |
+|---|---|---|
+| Enrollee Supplies Subject | **True** | The requester chooses *who* the certificate is for |
+| Client Authentication | **True** | The certificate can be used to log in |
+| Manager Approval | False | Nobody reviews the request|
+| Enrollment Rights | **Domain Users** | **Any** user can request one |
 
 ![certipy flags the ESC1 template as vulnerable](screenshots/esc1-finding.png)
 
